@@ -1,0 +1,19 @@
+{
+  "name": "Paycheck Allocator 2",
+  "short_name": "Paychecks 2",
+  "description": "Calculate how much to set aside from each biweekly paycheck to cover monthly bills.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0E1014",
+  "theme_color": "#8B5CF6",
+  "icons": [
+    {
+      "src": "icon-alt.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

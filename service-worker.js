@@ -1,10 +1,12 @@
 /* Paycheck Allocator - minimal cache-first service worker */
-const CACHE = 'paycheck-allocator-v151';
+const CACHE = 'paycheck-allocator-v152';
 const ASSETS = [
   './',
   './index.html',
   './manifest.webmanifest',
-  './icon.svg'
+  './icon.svg',
+  './icon-alt.svg',
+  './manifest-alt.webmanifest'
 ];
 
 self.addEventListener('install', (event) => {

@@ -16,6 +16,32 @@
 <link rel="apple-touch-icon" href="icon.svg" />
 <!-- iOS splash: a single SVG data URI covers all sizes -->
 <link rel="apple-touch-startup-image" href="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1024 1366'%3E%3Crect width='1024' height='1366' fill='%230E1014'/%3E%3Ctext x='512' y='720' text-anchor='middle' font-family='-apple-system,Inter,sans-serif' font-size='420' font-weight='700' fill='%233B82F6'%3E%24%3C/text%3E%3Ctext x='512' y='840' text-anchor='middle' font-family='-apple-system,Inter,sans-serif' font-size='56' fill='%23C7CDD8' letter-spacing='8'%3EPAYCHECKS%3C/text%3E%3C/svg%3E" />
+<script>
+// The second deployment (paycheck-allocator-2) is this same file served from a
+// different address. The browser already keeps its bills, its login and its
+// home-screen icon entirely separate — only the identity has to differ, and it
+// is decided here from the hostname, so there is one codebase and no fork.
+//
+// This has to run in <head>, inline and synchronously: iOS reads these tags at
+// the moment you tap "Add to Home Screen" and never looks at them again.
+(function () {
+  try {
+    if (!/^paycheck-allocator-2(\.|-|$)/.test(location.hostname)) return;
+    document.documentElement.dataset.instance = 'alt';
+    document.querySelectorAll('link[rel="icon"], link[rel="apple-touch-icon"]')
+      .forEach((l) => { l.setAttribute('href', 'icon-alt.svg'); });
+    const man = document.querySelector('link[rel="manifest"]');
+    if (man) man.setAttribute('href', 'manifest-alt.webmanifest');
+    const title = document.querySelector('meta[name="apple-mobile-web-app-title"]');
+    if (title) title.setAttribute('content', 'Paychecks 2');
+    // The splash screen is a data URI with the accent baked in; recolour it
+    // rather than carrying a second copy of the same SVG.
+    const splash = document.querySelector('link[rel="apple-touch-startup-image"]');
+    if (splash) splash.setAttribute('href', splash.getAttribute('href').split('%233B82F6').join('%238B5CF6'));
+    document.title = 'Paycheck Allocator 2';
+  } catch {}
+})();
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
@@ -3287,12 +3313,17 @@ function leftoverSectionTitle(mode, rowCount) {
   return `Monthly leftover · next ${rowCount} months`;
 }
 
+// Set by the instance check in <head>. The masthead mark is the icon itself,
+// so the second deployment's header carries its own colour without a second
+// code path.
+const APP_ICON = document.documentElement.dataset.instance === 'alt' ? 'icon-alt.svg' : 'icon.svg';
+
 // The masthead every view opens with: app mark, title, one-line subtitle, and
 // whatever actions that view needs on the right.
 function viewHeader(title, sub, actions = '') {
   return `<div class="view-header">
       <div class="hgroup">
-        <img class="app-mark" src="icon.svg" alt="" width="38" height="38" />
+        <img class="app-mark" src="${APP_ICON}" alt="" width="38" height="38" />
         <div class="titles">
           <h1>${title}</h1>
           <div class="sub">${sub}</div>
