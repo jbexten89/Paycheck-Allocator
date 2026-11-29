@@ -3337,9 +3337,9 @@ function leftoverSectionTitle(mode, rowCount) {
 // so the second deployment's header carries its own colour without a second
 // code path.
 const APP_ICON = document.documentElement.dataset.instance === 'alt' ? 'icon-alt.svg' : 'icon.svg';
-// Exports land in the same Downloads folder whichever copy made them, so the
-// filename has to say which one that was.
-const APP_SLUG = document.documentElement.dataset.instance === 'alt' ? 'paycheck-allocator-2' : 'paycheck-allocator';
+// Exports land in the same Downloads folder whichever copy made them, so every
+// downloaded filename has to say which one that was.
+const APP_SUFFIX = document.documentElement.dataset.instance === 'alt' ? '-2' : '';
 
 // Same accent as the CSS token, for the places that build SVG as a string and
 // so can't read a custom property.
@@ -5454,7 +5454,7 @@ route('schedule', (root) => {
       const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = `pay-schedule-${toISO(new Date())}.csv`;
+      a.download = `pay-schedule${APP_SUFFIX}-${toISO(new Date())}.csv`;
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     };
@@ -6271,7 +6271,7 @@ route('settings', (root) => {
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `${APP_SLUG}-${toISO(new Date())}.json`;
+    a.download = `paycheck-allocator${APP_SUFFIX}-${toISO(new Date())}.json`;
     document.body.appendChild(a); a.click(); a.remove();
   };
   $('#import-file').onchange = (e) => {
