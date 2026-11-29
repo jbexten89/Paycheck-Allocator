@@ -13,7 +13,7 @@
 <title>Paycheck Allocator</title>
 <link rel="manifest" href="manifest.webmanifest" />
 <link rel="icon" type="image/svg+xml" href="icon.svg" />
-<link rel="apple-touch-icon" href="icon.svg" />
+<link rel="apple-touch-icon" sizes="180x180" href="icon-180.png" />
 <!-- iOS splash: a single SVG data URI covers all sizes -->
 <link rel="apple-touch-startup-image" href="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1024 1366'%3E%3Crect width='1024' height='1366' fill='%230E1014'/%3E%3Ctext x='512' y='720' text-anchor='middle' font-family='-apple-system,Inter,sans-serif' font-size='420' font-weight='700' fill='%233B82F6'%3E%24%3C/text%3E%3Ctext x='512' y='840' text-anchor='middle' font-family='-apple-system,Inter,sans-serif' font-size='56' fill='%23C7CDD8' letter-spacing='8'%3EPAYCHECKS%3C/text%3E%3C/svg%3E" />
 <script>
@@ -28,8 +28,10 @@
   try {
     if (!/^paycheck-allocator-2(\.|-|$)/.test(location.hostname)) return;
     document.documentElement.dataset.instance = 'alt';
-    document.querySelectorAll('link[rel="icon"], link[rel="apple-touch-icon"]')
+    document.querySelectorAll('link[rel="icon"]')
       .forEach((l) => { l.setAttribute('href', 'icon-alt.svg'); });
+    document.querySelectorAll('link[rel="apple-touch-icon"]')
+      .forEach((l) => { l.setAttribute('href', 'icon-alt-180.png'); });
     const man = document.querySelector('link[rel="manifest"]');
     if (man) man.setAttribute('href', 'manifest-alt.webmanifest');
     const title = document.querySelector('meta[name="apple-mobile-web-app-title"]');
