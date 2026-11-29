@@ -58,6 +58,7 @@
     --hairline-strong: #D2D7E0;
     --accent: #3B82F6;        /* primary blue accent — set-aside, buttons, focus */
     --accent-soft: #60A5FA;
+    --accent-rgb: 59,130,246; /* same accent, for rgba() tints */
     --good: #16A34A;
     --danger: #EF4444;
     --warn: #D97706;          /* amber — average line, due-soon */
@@ -79,6 +80,7 @@
     --hairline-strong: #2F3743;
     --accent: #3B82F6;        /* primary blue accent */
     --accent-soft: #60A5FA;
+    --accent-rgb: 59,130,246;
     --good: #22C55E;         /* money green */
     --danger: #F87171;
     --warn: #F59E0B;          /* amber — average line, due-soon */
@@ -95,12 +97,28 @@
       --hairline-strong: #2F3743;
       --accent: #3B82F6;
       --accent-soft: #60A5FA;
+      --accent-rgb: 59,130,246;
       --good: #22C55E;
       --danger: #F87171;
       --warn: #F59E0B;
       --shadow: 0 1px 2px rgba(0,0,0,0.4), 0 8px 24px rgba(0,0,0,0.5);
     }
   }
+  /* The second deployment (paycheck-allocator-2) is purple throughout, not
+     just in its icon — two apps that look identical inside are exactly what
+     the separate address was meant to avoid. The instance is decided in
+     <head>; all this has to do is re-point the accent, since everything
+     downstream already reads these tokens. Last in the cascade on purpose:
+     it has to outrank the theme blocks above, in all three theme modes. */
+  html[data-instance="alt"],
+  html[data-instance="alt"][data-theme="light"],
+  html[data-instance="alt"][data-theme="dark"],
+  html[data-instance="alt"][data-theme="auto"] {
+    --accent: #8B5CF6;
+    --accent-soft: #A78BFA;
+    --accent-rgb: 139,92,246;
+  }
+
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; overscroll-behavior: none; color-scheme: dark; }
   body { overflow-x: clip; }
@@ -589,7 +607,7 @@
     .bills-total-range { display: block; }
     .bills-total-range::before { content: none; }
   }
-  .badge.badge-var { color: var(--accent); border-color: rgba(59,130,246,0.4); }
+  .badge.badge-var { color: var(--accent); border-color: rgba(var(--accent-rgb),0.4); }
   .badge.badge-credit { color: var(--good); border-color: rgba(52,211,153,0.45); }
   .badge.badge-short { color: var(--danger); border-color: rgba(248,113,113,0.45); }
   /* Collapsible income sources (Settings → Setup) */
@@ -870,8 +888,8 @@
   tr.row-muted td { color: var(--ink-muted); opacity: 0.55; }
   tr.row-muted td.total { color: var(--ink-muted); font-weight: 500; }
   .sched-dot { display: inline-block; width: 6px; height: 6px; margin-right: 8px; vertical-align: middle; }
-  .schedule-wrap table.schedule td.cyc-0 { background: rgba(59,130,246,0.04); }
-  .schedule-wrap table.schedule td.cyc-1 { background: rgba(59,130,246,0.20); }
+  .schedule-wrap table.schedule td.cyc-0 { background: rgba(var(--accent-rgb),0.04); }
+  .schedule-wrap table.schedule td.cyc-1 { background: rgba(var(--accent-rgb),0.20); }
   .schedule-wrap table.schedule td.cyc-start { border-left: 2px solid var(--accent); }
   tr.sched-cat-header td {
     background: var(--paper);
@@ -919,7 +937,7 @@
     border-radius: 50%;
     background: var(--accent); color: #fff;
     border: none; font-size: 28px; font-weight: 300;
-    box-shadow: 0 8px 24px rgba(59,130,246,0.4);
+    box-shadow: 0 8px 24px rgba(var(--accent-rgb),0.4);
     z-index: 50;
   }
   .fab:hover { background: var(--accent-soft); }
@@ -1071,7 +1089,7 @@
   .report-rule { border: none; border-top: 1px solid #171A22; margin: 10px 0 0; }
 
   .report-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 12px 0 4px; }
-  .report-tile { border: 1px solid #D8DCE3; border-left: 3px solid #3B82F6; padding: 8px 10px; }
+  .report-tile { border: 1px solid #D8DCE3; border-left: 3px solid var(--accent); padding: 8px 10px; }
   .report-tile .rt-label { font-size: 7.5pt; text-transform: uppercase; letter-spacing: 0.06em; color: #5A616E; }
   .report-tile .rt-value { font-size: 14pt; font-weight: 700; font-variant-numeric: tabular-nums; margin-top: 1px; }
   .report-tile .rt-hint { font-size: 7.5pt; color: #5A616E; margin-top: 1px; }
@@ -3317,6 +3335,9 @@ function leftoverSectionTitle(mode, rowCount) {
 // so the second deployment's header carries its own colour without a second
 // code path.
 const APP_ICON = document.documentElement.dataset.instance === 'alt' ? 'icon-alt.svg' : 'icon.svg';
+// Same accent as the CSS token, for the places that build SVG as a string and
+// so can't read a custom property.
+const ACCENT_HEX = document.documentElement.dataset.instance === 'alt' ? '#8B5CF6' : '#3B82F6';
 
 // The masthead every view opens with: app mark, title, one-line subtitle, and
 // whatever actions that view needs on the right.
@@ -6419,7 +6440,7 @@ function reportChartSvg(window_, payAmountAt, avg) {
     const over = inc > 0 && p.total > inc;
     const shown = over ? inc : p.total;
     const h = Math.max(0, (shown / maxVal) * plotH);
-    return `<rect x="${(i * bw + bw * 0.16).toFixed(2)}" y="${(padT + plotH - h).toFixed(2)}" width="${(bw * 0.68).toFixed(2)}" height="${h.toFixed(2)}" fill="${over ? '#DC2626' : '#3B82F6'}" rx="1"/>`;
+    return `<rect x="${(i * bw + bw * 0.16).toFixed(2)}" y="${(padT + plotH - h).toFixed(2)}" width="${(bw * 0.68).toFixed(2)}" height="${h.toFixed(2)}" fill="${over ? '#DC2626' : ACCENT_HEX}" rx="1"/>`;
   }).join('');
 
   const incTicks = window_.map((p, i) => {
