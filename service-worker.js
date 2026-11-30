@@ -1,5 +1,5 @@
 /* Paycheck Allocator - minimal cache-first service worker */
-const CACHE = 'paycheck-allocator-v156';
+const CACHE = 'paycheck-allocator-v157';
 const ASSETS = [
   './',
   './index.html',

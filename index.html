@@ -859,6 +859,17 @@
   table.schedule tr.expanded-detail td { background: var(--paper); }
   table.schedule th { background: transparent; font-weight: 500; color: var(--ink-muted); font-size: 12px; letter-spacing: 0.02em; }
   table.schedule th:first-child, table.schedule td:first-child { text-align: left; }
+  /* A pay date you can click to set that one check's amount. The dot marks a
+     check that has been hand-set, so an edited column reads as edited without
+     having to hover it. */
+  table.schedule th .pay-head-btn {
+    font: inherit; color: inherit; letter-spacing: inherit;
+    background: none; border: 0; padding: 0; cursor: pointer;
+  }
+  table.schedule th .pay-head-btn:hover { color: var(--accent); text-decoration: underline; }
+  table.schedule th .pay-head-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+  table.schedule th .pay-head-btn.is-ovr { color: var(--accent); font-weight: 600; }
+  table.schedule th .pay-head-btn.is-ovr::after { content: '\2022'; margin-left: 3px; }
   /* Phones: the 160px name column plus 88px pay columns left only two pays
      visible out of a 786px-wide table. Columns are min-widths, not fixed, so
      a long bill name still expands its own column -- dropping the floors just
@@ -1252,7 +1263,8 @@ const STORE = {
   syncDirty: 'paycheck_allocator.sync_dirty',
   syncBase: 'paycheck_allocator.sync_base',
   collapsedSections: 'paycheck_allocator.collapsed_sections',
-  rollActuals: 'paycheck_allocator.roll_actuals'
+  rollActuals: 'paycheck_allocator.roll_actuals',
+  payOverrides: 'paycheck_allocator.pay_overrides'
 };
 
 const fmtUSD = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
@@ -2005,6 +2017,12 @@ function defaultFlexibleBills() {
 
 const State = {
   bills: [],
+  // A single paycheck that landed different from the schedule - overtime, a
+  // short week, a bonus. Keyed by pay date, so the edit sticks to that one
+  // check and nothing after it; a raise still belongs in an income source's
+  // scheduled changes. An entry of 0 is a real override (a check that never
+  // came), so presence is what counts here, never truthiness.
+  payOverrides: {},
   payStart: '2026-05-01',
   frequency: 'biweekly',
   theme: 'auto',
@@ -2135,6 +2153,8 @@ const State = {
     this.onboarded = localStorage.getItem(STORE.onboarded) === '1';
     try { this.incomes = JSON.parse(localStorage.getItem(STORE.incomes) || '[]') || []; }
     catch { this.incomes = []; }
+    try { this.payOverrides = JSON.parse(localStorage.getItem(STORE.payOverrides) || '{}') || {}; }
+    catch { this.payOverrides = {}; }
     // Migrate single-paycheck settings into an incomes array (first-run only)
     if (!this.incomes.length && (this.payAmount > 0 || this.payStart)) {
       this.incomes = [{
@@ -2401,6 +2421,22 @@ const State = {
     this.incomes[i] = inc;
     this.saveIncomes();
   },
+  savePayOverrides() { localStorage.setItem(STORE.payOverrides, JSON.stringify(this.payOverrides)); },
+  hasPayOverride(iso) { return Object.prototype.hasOwnProperty.call(this.payOverrides || {}, iso); },
+  setPayOverride(iso, amount) {
+    if (!iso) return;
+    const n = Number(amount);
+    if (!Number.isFinite(n) || n < 0) return;
+    this.payOverrides = { ...this.payOverrides, [iso]: n };
+    this.savePayOverrides();
+  },
+  clearPayOverride(iso) {
+    if (!iso || !this.hasPayOverride(iso)) return;
+    const next = { ...this.payOverrides };
+    Reflect.deleteProperty(next, iso);
+    this.payOverrides = next;
+    this.savePayOverrides();
+  },
   // Amount for an income effective on a given payDate. Scheduled changes:
   // inc.changes = [{ effectiveDate: 'YYYY-MM-DD', amount: N }, ...]
   // The latest change whose effectiveDate <= payDate wins; else inc.amount.
@@ -2436,7 +2472,20 @@ const State = {
         grp.sources.push({ name: inc.name, amount: amt });
       }
     }
-    return [...byDay.values()].sort((a, b) => a.payDate - b.payDate).slice(0, count);
+    const out = [...byDay.values()].sort((a, b) => a.payDate - b.payDate).slice(0, count);
+    // A hand-set paycheck replaces the whole date's total, not one source's
+    // share: what you're correcting is the money that actually arrived that
+    // day. baseAmount keeps what the schedule expected, so the editor can show
+    // both and offer the way back.
+    for (const g of out) {
+      g.baseAmount = g.amount;
+      const key = toISO(g.payDate);
+      if (this.hasPayOverride(key)) {
+        g.amount = Number(this.payOverrides[key]) || 0;
+        g.override = true;
+      }
+    }
+    return out;
   },
   // Per-pay-date income lookup (for a specific Date).
   incomeAtPayDate(date) {
@@ -2615,6 +2664,7 @@ const Sync = {
       schedCount: State.schedCount,
       payAmount: State.payAmount,
       incomes: State.incomes,
+      payOverrides: State.payOverrides,
       collapsedCats: [...State.collapsedCats],
       showZeroBills: State.showZeroBills,
       dueSoonEnabled: State.dueSoonEnabled,
@@ -2654,6 +2704,9 @@ const Sync = {
     if (typeof p.schedCount === 'number') { State.setSchedCount(p.schedCount); }
     if (typeof p.payAmount === 'number') { State.setPayAmount(p.payAmount); }
     if (Array.isArray(p.incomes)) { State.incomes = p.incomes; State.saveIncomes(); }
+    if (p.payOverrides && typeof p.payOverrides === 'object' && !Array.isArray(p.payOverrides)) {
+      State.payOverrides = p.payOverrides; State.savePayOverrides();
+    }
     if (Array.isArray(p.collapsedCats)) { State.collapsedCats = new Set(p.collapsedCats); State.persistCollapsed(); }
     if (typeof p.showZeroBills === 'boolean') { State.setShowZeroBills(p.showZeroBills); }
     if (typeof p.dueSoonEnabled === 'boolean') { State.setDueSoonEnabled(p.dueSoonEnabled); }
@@ -2947,6 +3000,7 @@ const WhatIf = {
     this.snapshot = {
       bills: JSON.parse(JSON.stringify(State.bills || [])),
       incomes: JSON.parse(JSON.stringify(State.incomes || [])),
+      payOverrides: JSON.parse(JSON.stringify(State.payOverrides || {})),
       catShape: JSON.parse(JSON.stringify(State.catShape || {})),
       cellCredits: JSON.parse(JSON.stringify(State.cellCredits || {})),
       singleSmallMonthly: State.singleSmallMonthly,
@@ -2965,6 +3019,7 @@ const WhatIf = {
     const s = this.snapshot;
     State.bills = s.bills; localStorage.setItem(STORE.bills, JSON.stringify(State.bills));
     State.incomes = s.incomes; localStorage.setItem(STORE.incomes, JSON.stringify(State.incomes));
+    State.payOverrides = s.payOverrides; State.savePayOverrides();
     State.catShape = s.catShape; localStorage.setItem(STORE.catShape, JSON.stringify(State.catShape));
     State.cellCredits = s.cellCredits; localStorage.setItem(STORE.cellCredits, JSON.stringify(State.cellCredits));
     State.singleSmallMonthly = s.singleSmallMonthly; localStorage.setItem(STORE.singleSmallMonthly, s.singleSmallMonthly ? '1' : '0');
@@ -5300,6 +5355,47 @@ function openBillEditor(id) {
   });
 }
 
+// One paycheck, hand-set. It opens from the schedule's date header because
+// that is what you're looking at when you notice a check came in wrong.
+function openPayOverride(iso, after) {
+  const t = State.mergedPayTimeline(300).find((x) => toISO(x.payDate) === iso);
+  if (!t) return;
+  const base = Number(t.baseAmount) || 0;
+  const cur = t.override ? (Number(t.amount) || 0) : base;
+  const sources = (t.sources || []).map((x) => escapeHtml(x.name)).join(', ');
+  openModal(`
+    <div class="modal-header"><h3 class="serif">Paycheck &middot; ${fmtDate.format(t.payDate)}</h3></div>
+    <div class="modal-body">
+      <p class="hint" style="margin-top:0;">Scheduled: <strong>${fmtUSD.format(base)}</strong>${sources ? ` &middot; ${sources}` : ''}</p>
+      <label style="font-size:11px;">Actual amount (net)</label>
+      <input id="pay-ovr-amt" type="number" min="0" step="0.01" style="width:100%;" value="${cur.toFixed(2)}" />
+      <p class="hint" style="font-size:12px; margin-bottom:0;">This paycheck only. For a raise, use Settings &rarr; Setup &rarr; Scheduled amount changes.</p>
+    </div>
+    <div class="modal-footer">
+      ${t.override ? '<button class="btn" data-x="reset">Use scheduled</button>' : ''}
+      <button class="btn" data-x="cancel">Cancel</button>
+      <button class="btn btn-primary" data-x="save">Save</button>
+    </div>
+  `, {
+    onMount(el, close) {
+      const amt = el.querySelector('#pay-ovr-amt');
+      setTimeout(() => { try { amt.focus(); amt.select(); } catch {} }, 0);
+      const done = () => { close(); if (after) after(); };
+      const save = () => {
+        const v = parseFloat(amt.value);
+        if (!Number.isFinite(v) || v < 0) { amt.focus(); return; }
+        State.setPayOverride(iso, v);
+        done();
+      };
+      el.querySelector('[data-x="save"]').onclick = save;
+      amt.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); save(); } };
+      el.querySelector('[data-x="cancel"]').onclick = close;
+      const rst = el.querySelector('[data-x="reset"]');
+      if (rst) rst.onclick = () => { State.clearPayOverride(iso); done(); };
+    }
+  });
+}
+
 route('schedule', (root) => {
   const render = () => {
     const count = State.schedCount;
@@ -5336,7 +5432,15 @@ route('schedule', (root) => {
               <thead>
                 <tr>
                   <th>Bill</th>
-                  ${perPaycheck.map((p) => `<th>${fmtDateShort.format(p.payDate)}</th>`).join('')}
+                  ${perPaycheck.map((p) => {
+                    const iso = toISO(p.payDate);
+                    const t = timeline.find((x) => toISO(x.payDate) === iso);
+                    const ovr = !!(t && t.override);
+                    const tip = ovr
+                      ? `Set to ${fmtUSD.format(t.amount)} - scheduled was ${fmtUSD.format(t.baseAmount)}`
+                      : 'Set this paycheck\u2019s amount';
+                    return `<th><button type="button" class="pay-head-btn${ovr ? ' is-ovr' : ''}" data-pay="${iso}" title="${tip}">${fmtDateShort.format(p.payDate)}</button></th>`;
+                  }).join('')}
                   <th>Total</th>
                 </tr>
               </thead>
@@ -5414,6 +5518,9 @@ route('schedule', (root) => {
           </div>`
       }
     `;
+    root.querySelectorAll('.pay-head-btn').forEach((b) => {
+      b.onclick = () => openPayOverride(b.dataset.pay, () => navigate());
+    });
     $$('tr.expandable').forEach((tr) => tr.onclick = () => {
       const det = root.querySelector(`tr[data-detail-for="${tr.dataset.i}"]`);
       if (det) det.style.display = det.style.display === 'none' ? 'table-row' : 'none';
@@ -6904,7 +7011,7 @@ State.load();
 try { State.pruneCellOverridesMaskingCredits(); } catch {}
 
 // Wire State mutations to trigger Supabase push (debounced inside Sync.push).
-['saveBills','setCatOrder','setBillOrder','setSchedCount','setPayAmount','setPayStart','setFrequency','setTheme','setShowZeroBills','setSkipLastOfThree','setSingleSmallMonthly','setSingleSmallThreshold','setSingleSubscription','toggleSinglePayCat','setSubsMonthlyBatch','toggleBatchMonthlyCat','setCatShape','setCellCreditEnabled','setCellCredit','setLeftoverMonths','setOnboarded','persistCollapsed','saveIncomes','addIncome','updateIncome','removeIncome','addIncomeChange','removeIncomeChange','setDueSoonEnabled','setDueSoonDays','setDueSoonCat','setYearViewEnabled','setRoundSetAside','setOptimizeShapeAllowed','setOptimizeObjective','setFlexOverride','setFlexEditEnabled','setInlineEditCat','setLeftoverViewEnabled','saveSinkingFund','updateSinkingFund'].forEach((k) => {
+['saveBills','setCatOrder','setBillOrder','setSchedCount','setPayAmount','setPayStart','setFrequency','setTheme','setShowZeroBills','setSkipLastOfThree','setSingleSmallMonthly','setSingleSmallThreshold','setSingleSubscription','toggleSinglePayCat','setSubsMonthlyBatch','toggleBatchMonthlyCat','setCatShape','setCellCreditEnabled','setCellCredit','setLeftoverMonths','setOnboarded','persistCollapsed','saveIncomes','addIncome','updateIncome','removeIncome','addIncomeChange','removeIncomeChange','setPayOverride','clearPayOverride','setDueSoonEnabled','setDueSoonDays','setDueSoonCat','setYearViewEnabled','setRoundSetAside','setOptimizeShapeAllowed','setOptimizeObjective','setFlexOverride','setFlexEditEnabled','setInlineEditCat','setLeftoverViewEnabled','saveSinkingFund','updateSinkingFund'].forEach((k) => {
   if (typeof State[k] !== 'function') return;
   const orig = State[k].bind(State);
   State[k] = (...args) => { const r = orig(...args); try { Sync.push(); } catch {} return r; };
